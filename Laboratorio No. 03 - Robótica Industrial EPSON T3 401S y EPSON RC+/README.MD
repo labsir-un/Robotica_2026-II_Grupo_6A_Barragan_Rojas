@@ -17,7 +17,6 @@
 12. [Resultados](#12-resultados)
 13. [Análisis, limitaciones y mejoras](#13-análisis-limitaciones-y-mejoras)
 14. [Evidencia de funcionamiento / Videos](#14-evidencia-de-funcionamiento--videos)
-15. [Anexos](#15-anexos)
 
 ---
 
