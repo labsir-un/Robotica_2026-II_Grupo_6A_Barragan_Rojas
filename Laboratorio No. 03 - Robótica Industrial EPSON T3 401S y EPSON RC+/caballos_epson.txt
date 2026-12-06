@@ -1,0 +1,162 @@
+Global Integer i
+Global Integer Brd(1, 5, 4)
+Global Integer Pth(1, 30)
+Global Integer dr(7)
+Global Integer dc(7)
+Global Integer fr, dg, found
+
+Function main
+	dr(0) = 2
+	dr(1) = 1
+	dr(2) = -1
+	dr(3) = -2
+	dr(4) = -2
+	dr(5) = -1
+	dr(6) = 1
+	dr(7) = 2
+	dc(0) = 1
+	dc(1) = 2
+	dc(2) = 2
+	dc(3) = 1
+	dc(4) = -1
+	dc(5) = -2
+	dc(6) = -2
+	dc(7) = -1
+
+	Call Solve(0, 0, 0, 1)
+	If found = 0 Then
+		Print "No tour for A"
+		Exit Function
+	EndIf
+	Call Solve(1, 5, 4, 1)
+	If found = 0 Then
+		Print "No tour for B"
+		Exit Function
+	EndIf
+
+	Print "Knight A:"
+	Call PrintBoard(0)
+	Print "Knight B:"
+	Call PrintBoard(1)
+
+	For i = 1 To 30
+		If Pth(0, i) = Pth(1, i) Then
+			Print "Collision found!"
+			Exit Function
+		EndIf
+	Next i
+	Print "No collisions in 30 steps."
+	
+		For i = 1 To 29
+		If Pth(0, i + 1) = Pth(1, i) And Pth(1, i + 1) = Pth(0, i) Then
+			Print "Swap conflict at step " + Str$(i)
+			Exit Function
+		EndIf
+	Next i
+	
+	Motor On
+	Accel 100, 100
+	Speed 100
+	Home
+	On 9
+	Call Palletized
+	Home
+Fend
+
+Function Palletized
+	Pallet 1, Origin, Point_x, Point_y, 6, 5
+
+	For i = 1 To 29
+		If Pth(0, i + 1) = Pth(1, i) Then
+			' La casilla destino de A esta ocupada por B: mover B primero
+			Call MoveKnight(1, i)
+			Call MoveKnight(0, i)
+		Else
+			Call MoveKnight(0, i)
+			Call MoveKnight(1, i)
+		EndIf
+	Next i
+Fend
+
+Function MoveKnight(kn As Integer, stp As Integer)
+	' Ir a donde esta el caballo y recogerlo
+	Jump Pallet(1, Pth(kn, stp))
+	Off 9
+	Wait 0.3
+
+	' Llevarlo a la casilla siguiente y soltarlo
+	Jump Pallet(1, Pth(kn, stp + 1))
+	On 9
+	Wait 0.3
+
+	Print "Caballo " + Str$(kn) + ": " + Str$(Pth(kn, stp)) + " -> " + Str$(Pth(kn, stp + 1))
+Fend
+
+Function Solve(k As Integer, r As Integer, c As Integer, n As Integer)
+	Integer d, m, nr, nc
+
+	Brd(k, r, c) = n
+	Pth(k, n) = c * 6 + r + 1
+	If n = 30 Then
+		found = 1
+		Exit Function
+	EndIf
+
+	For d = 0 To 7
+		For m = 0 To 7
+			nr = r + dr(m)
+			nc = c + dc(m)
+			Call IsFree(k, nr, nc)
+			If fr = 1 Then
+				Call Degree(k, nr, nc)
+				If dg = d Then
+					If k = 0 Or Pth(0, n + 1) <> nc * 6 + nr + 1 Then
+						Call Solve(k, nr, nc, n + 1)
+						If found = 1 Then
+							Exit Function
+						EndIf
+					EndIf
+				EndIf
+			EndIf
+		Next m
+	Next d
+
+	Brd(k, r, c) = 0
+	found = 0
+Fend
+
+Function IsFree(k As Integer, r As Integer, c As Integer)
+	fr = 0
+	If r >= 0 And r < 6 And c >= 0 And c < 5 Then
+		If Brd(k, r, c) = 0 Then
+			fr = 1
+		EndIf
+	EndIf
+Fend
+
+Function Degree(k As Integer, r As Integer, c As Integer)
+	Integer m
+	Integer cnt
+
+	cnt = 0
+	For m = 0 To 7
+		Call IsFree(k, r + dr(m), c + dc(m))
+		If fr = 1 Then
+			cnt = cnt + 1
+		EndIf
+	Next m
+	dg = cnt
+Fend
+
+Function PrintBoard(k As Integer)
+	Integer r, c
+	String s$
+
+	For r = 0 To 5
+		s$ = ""
+		For c = 0 To 4
+			s$ = s$ + Right$("  " + Str$(Brd(k, r, c)), 3)
+		Next c
+		Print s$
+	Next r
+Fend
