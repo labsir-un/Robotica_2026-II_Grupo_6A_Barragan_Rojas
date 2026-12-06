@@ -245,20 +245,25 @@ flowchart LR
 
 ### 9.3 Dimensionamiento de la ventosa
 
-La fuerza de sujeción necesaria para levantar un huevo (masa ≈ 60 g) se estima con un factor de seguridad:
+La fuerza de sujeción necesaria para levantar un huevo (masa ≈ 60 g) se estima con un factor de seguridad $S$:
 
-```
-F_necesaria = m · (g + a) · S
-            = 0.06 kg · (9.81 + 10) m/s² · 2 ≈ 2.4 N
-```
+$$
+\begin{aligned}
+F_{\text{necesaria}} &= m \, (g + a) \, S \\
+&= 0.06\,\mathrm{kg} \cdot (9.81 + 10)\,\mathrm{m/s^2} \cdot 2 \\
+&\approx 2.4\,\mathrm{N}
+\end{aligned}
+$$
 
-con una aceleración vertical supuesta de 10 m/s² y un factor de seguridad S = 2.
+con una aceleración vertical supuesta $a = 10\ \mathrm{m/s^2}$ y un factor de seguridad $S = 2$.
 
-La fuerza que ejerce una ventosa es `F = Δp · A`. Con un vacío de 40 kPa, el diámetro mínimo es:
+La fuerza que ejerce una ventosa es $F = \Delta p \cdot A$. Con un vacío de $\Delta p = 40\ \mathrm{kPa}$, el área y el diámetro mínimos son:
 
-```
-A = F / Δp = 2.4 N / 40 000 Pa ≈ 6·10⁻⁵ m²   →   d ≈ 9 mm
-```
+$$
+A = \frac{F}{\Delta p} = \frac{2.4\,\mathrm{N}}{40\,000\,\mathrm{Pa}} \approx 6 \times 10^{-5}\,\mathrm{m^2}
+\quad\Rightarrow\quad
+d = \sqrt{\frac{4A}{\pi}} \approx 9\,\mathrm{mm}
+$$
 
 Con una ventosa de diámetro mayor y un vacío moderado hay holgura suficiente. Para un objeto frágil como el huevo conviene un vacío moderado y regulado, ya que un vacío excesivo marca la cáscara.
 
