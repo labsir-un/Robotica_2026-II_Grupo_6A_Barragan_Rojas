@@ -27,7 +27,7 @@ En este laboratorio se trabajó con el manipulador SCARA **EPSON T3-401S** y el 
 
 La tarea práctica consistió en mover **dos huevos** ubicados inicialmente en esquinas opuestas de una cubeta de 30 posiciones (6×5), de forma **alternada** (un huevo y luego el otro), de manera que **cada huevo pase por las 30 posiciones** de la cubeta y con la restricción de que **solo se mueven como un caballo de ajedrez**. Esto equivale a encontrar un *recorrido del caballo* (camino hamiltoniano) para cada huevo, sin que los dos coincidan en la misma casilla en ningún paso.
 
-El programa (`main.prg`, SPEL+) hace tres cosas:
+El programa (`caballos_epson.txt`, SPEL+) hace tres cosas:
 
 1. **Calcula** un recorrido del caballo para cada huevo (heurística de Warnsdorff con retroceso).
 2. **Verifica** que los dos recorridos no colisionen (misma casilla en el mismo paso) ni se intercambien de casilla.
@@ -523,6 +523,6 @@ Causas probables de las diferencias de posición y de tiempo:
 
 ## 15. Anexos
 
-- **Anexo A – Código EPSON RC+ 7.0 (SPEL+):** [`codigo/main.prg`](codigo/main.prg)
+- **Anexo A – Código EPSON RC+ 7.0 (SPEL+):** [`codigo/caballos_epson.txt`](codigo/caballos_epson.txt)
 - **Anexo B – Archivo de puntos del proyecto (`Origin`, `Point_x`, `Point_y`):** ⚠️ COMPLETAR (ruta al archivo de puntos en el repositorio)
 - **Anexo C – Plano de planta de la celda:** ⚠️ COMPLETAR (ruta a la imagen o SVG)
