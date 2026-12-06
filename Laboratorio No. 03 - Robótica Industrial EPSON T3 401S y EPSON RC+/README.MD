@@ -78,7 +78,7 @@ En Epson, la posición **Home** es una posición **definida por el usuario** que
 | J3 | Eje Z (subida/bajada) | ⚠️ COMPLETAR | ⚠️ COMPLETAR (mm) |
 | J4 | Rotación U de la herramienta | ⚠️ COMPLETAR | ⚠️ COMPLETAR (°) |
 
-> Estos valores se leen en Robot Manager → Home Config (columna de pulsos) o con `Pls(1)`…`Pls(4)` en la ventana de comandos estando el robot en Home.
+
 
 En el programa, `Home` se ejecuta **al inicio** (después de `Motor On`) y **al final** de la rutina, para que el robot siempre empiece y termine en una posición conocida y segura.
 
