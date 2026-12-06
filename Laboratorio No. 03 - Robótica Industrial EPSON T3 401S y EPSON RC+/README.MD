@@ -1,8 +1,7 @@
 # Robótica 2026-II – Laboratorio No. 03: Robótica Industrial – Análisis y Operación del Manipulador EPSON T3-401S
 
-
-
 ## Índice
+
 1. [Resumen](#1-resumen)
 2. [Comparación de manipuladores](#2-comparación-de-manipuladores)
 3. [Configuración Home del EPSON T3-401S](#3-configuración-home-del-epson-t3-401s)
@@ -12,9 +11,21 @@
 7. [Tipos de trayectorias en EPSON RC+ 7.0](#7-tipos-de-trayectorias-en-epson-rc-70)
 8. [EPSON RC+ 7.0 vs RoboDK vs RobotStudio](#8-epson-rc-70-vs-robodk-vs-robotstudio)
 9. [Gripper neumático por vacío](#9-gripper-neumático-por-vacío)
+   - [9.1 Diseño](#91-diseño)
+   - [9.2 Componentes](#92-componentes)
+   - [9.3 Dimensionamiento de la ventosa](#93-dimensionamiento-de-la-ventosa)
+   - [9.4 Configuración de las E/S digitales](#94-configuración-de-las-es-digitales)
 10. [Plano de planta](#10-plano-de-planta)
 11. [Rutina de movimiento de los huevos (patrón de caballo)](#11-rutina-de-movimiento-de-los-huevos-patrón-de-caballo)
+    - [11.1 Estrategia](#111-estrategia)
+    - [11.2 Diagrama de flujo del programa principal](#112-diagrama-de-flujo-del-programa-principal)
+    - [11.3 Diagrama de flujo de la ejecución (`Palletized`)](#113-diagrama-de-flujo-de-la-ejecución-palletized)
+    - [11.4 Secuencia de un traslado (`MoveKnight`)](#114-secuencia-de-un-traslado-moveknight)
+    - [11.5 Diagrama de flujo del cálculo del recorrido (`Solve`)](#115-diagrama-de-flujo-del-cálculo-del-recorrido-solve)
+    - [11.6 Recorridos obtenidos](#116-recorridos-obtenidos)
 12. [Resultados](#12-resultados)
+    - [12.1 Cantidades de la rutina](#121-cantidades-de-la-rutina)
+    - [12.2 Tiempos](#122-tiempos)
 13. [Análisis, limitaciones y mejoras](#13-análisis-limitaciones-y-mejoras)
 14. [Evidencia de funcionamiento / Videos](#14-evidencia-de-funcionamiento--videos)
 15. [Anexos](#15-anexos)
@@ -23,9 +34,9 @@
 
 ## 1. Resumen
 
-En este laboratorio se trabajó con el manipulador SCARA **EPSON T3-401S** y el software **EPSON RC+ 7.0**. Se comparó el robot con el Motoman MH6 y el ABB IRB 140 (laboratorios anteriores), se documentaron su configuración Home, el movimiento manual y los niveles de velocidad, y se utilizo un **gripper neumático por vacío** (ventosa) capaz de levantar un huevo.
+En este laboratorio se trabajó con el manipulador SCARA **EPSON T3-401S** y el software **EPSON RC+ 7.0**. Se comparó el robot con el Motoman MH6 y el ABB IRB 140 (laboratorios anteriores), se documentaron su configuración Home, el movimiento manual y los niveles de velocidad, y se utilizó un **gripper neumático por vacío** (ventosa) capaz de levantar un huevo.
 
-La tarea práctica consistió en mover **dos huevos** ubicados inicialmente en esquinas opuestas de una cubeta de 30 posiciones (6×5), de forma **alternada** (un huevo y luego el otro), de manera que **cada huevo pase por las 30 posiciones** de la cubeta y con la restricción de que **solo se mueven como un caballo de ajedrez**. Esto equivale a encontrar un *recorrido del caballo*  para cada huevo, sin que los dos coincidan en la misma casilla en ningún paso.
+La tarea práctica consistió en mover **dos huevos** ubicados inicialmente en esquinas opuestas de una cubeta de 30 posiciones (6×5), de forma **alternada** (un huevo y luego el otro), de manera que **cada huevo pase por las 30 posiciones** de la cubeta y con la restricción de que **solo se mueven como un caballo de ajedrez**. Esto equivale a encontrar un *recorrido del caballo* para cada huevo, sin que los dos coincidan en la misma casilla en ningún paso.
 
 El programa (`caballos_epson.txt`, SPEL+) hace tres cosas:
 
@@ -53,8 +64,6 @@ El programa (`caballos_epson.txt`, SPEL+) hace tres cosas:
 | Montaje | Sobre mesa | Piso, pared, techo | Piso, pared, techo, inclinado |
 | Aplicaciones típicas | Pick & place, ensamble de piezas pequeñas, alimentación de piezas, inspección | Manipulación, ensamble, soldadura, dispensado | Ensamble, manipulación de piezas, empaque, aplicaciones de laboratorio |
 
-
-
 **Análisis:** El T3-401S es un robot mucho más pequeño y liviano (16 kg frente a 98–130 kg) que trabaja en un volumen reducido, pero es el más repetible y rápido en el plano horizontal. Al ser SCARA tiene solo 4 grados de libertad. Es rígido en Z y flexible en el plano XY, justo lo que se necesita para tomar un huevo y dejarlo en una casilla de la cubeta. No puede orientar la herramienta en X o Y, algo que sí hacen el MH6 y el IRB 140 con sus 6 ejes.
 
 ---
@@ -65,7 +74,7 @@ En Epson, la posición **Home** es una posición **definida por el usuario** que
 
 **Cómo se define:**
 
-- En **Tools → Robot Manager → Home Config** se lleva el robot a la posición deseada, se lee con *Read Current Position* y se guarda. La posición se almacena **en pulsos de encoder** (`HomeSet`).
+- En **Setup → System Configuration → Robots → Robot 1 → Home Config** se lleva el robot a la posición deseada, se lee con *Read Current Position* y se guarda. La posición se almacena **en pulsos de encoder** (`HomeSet`).
 - En la misma pantalla se define el **orden en que se mueven las articulaciones** al ir a Home (`Hordr`). Esto evita colisiones, por ejemplo subir primero el eje Z y luego mover el plano XY.
 - En el programa, la instrucción `Home` lleva el robot a esa posición siguiendo ese orden. `HomeDef` indica si Home está definida y `AtHome` indica si el robot está en ella.
 
@@ -77,8 +86,6 @@ En Epson, la posición **Home** es una posición **definida por el usuario** que
 | J2 | Rotación del brazo 2 | 0 | 0 (°) |
 | J3 | Eje Z (subida/bajada) | 0 | 0 (mm) |
 | J4 | Rotación U de la herramienta | 0 | 0 (°) |
-
-
 
 En el programa, `Home` se ejecuta **al inicio** (después de `Motor On`) y **al final** de la rutina, para que el robot siempre empiece y termine en una posición conocida y segura.
 
@@ -146,7 +153,7 @@ Los valores de cada paso son configurables en Robot Manager.
 | `Accel a, d` | Aceleración y desaceleración de los movimientos punto a punto, 1–100 % |
 | `SpeedS`, `AccelS` | Velocidad y aceleración de los movimientos con interpolación cartesiana (`Move`, `Arc`) |
 
-En esta práctica se usó `Accel 100, 100` y `Speed 100` (máximos relativos) para la rutina completa. El tiempo real de la rutina depende de si el controlador estaba en *Power Low* o *Power High* (véase la sección 12).
+En esta práctica se usó `Accel 100, 100` y `Speed 100` (máximos relativos) para la rutina completa. El tiempo real de la rutina depende de si el controlador estaba en *Power Low* o *Power High* (véase la sección [12.2](#122-tiempos)).
 
 ---
 
@@ -157,11 +164,11 @@ En esta práctica se usó `Accel 100, 100` y `Speed 100` (máximos relativos) pa
 | Herramienta | Función |
 |---|---|
 | **Editor de proyectos** | Edita programas SPEL+ (`.prg`), funciones, variables globales y archivos de puntos |
-| **Robot Manager** | Motor On/Off, Power Low/High, Jog & Teach, definición de Home, Tool, Local, Arm, pallets y puntos |
+| **Robot Manager** | Motor On/Off, Power Low/High, Jog & Teach, definición de Tool, Local, Arm, pallets y puntos |
 | **Run Window / Command Window** | Ejecuta el programa y permite enviar instrucciones sueltas (`Home`, `Go P1`, `On 9`) |
 | **I/O Monitor** | Muestra y fuerza entradas y salidas digitales del controlador |
 | **Task Manager** | Muestra y controla las tareas (multitarea de SPEL+) |
-| **Simulator** | Simula el robot en 3D para probar trayectorias antes de ejecutarlas en el equipo |
+| **Simulator** (opcional) | Simula el robot en 3D para probar trayectorias antes de ejecutarlas en el equipo; es un módulo opcional, no viene en la instalación estándar |
 
 **Cómo se comunica con el manipulador:**
 
@@ -231,8 +238,6 @@ flowchart LR
     CTRL["Controlador T3-401S<br/>Salida digital 9"] -. "señal de mando" .-> VAL
 ```
 
-<!-- VERIFICAR: que el esquema (regulador, electroválvula, eyector Venturi) coincida con lo realmente armado; ajustar el diagrama si se usó otra configuración. -->
-
 ### 9.2 Componentes
 
 | Componente | Función |
@@ -255,7 +260,9 @@ F_{\text{necesaria}} &= m \, (g + a) \, S \\
 \end{aligned}
 $$
 
-con una aceleración vertical supuesta $a = 10\ \mathrm{m/s^2}$ y un factor de seguridad $S = 2$.
+con una aceleración vertical de diseño $a = 10\ \mathrm{m/s^2}$ y un factor de seguridad $S = 2$.
+
+> **Nota sobre la aceleración.** El valor $a = 10\ \mathrm{m/s^2}$ es el **límite de diseño** para los traslados con el huevo agarrado, y no corresponde a `Accel 100, 100`, que en un SCARA produce aceleraciones bastante mayores. Para que el cálculo sea válido, esos traslados deben ejecutarse con `Speed` y `Accel` reducidos (véase la sección [13](#13-análisis-limitaciones-y-mejoras)).
 
 La fuerza que ejerce una ventosa es $F = \Delta p \cdot A$. Con un vacío de $\Delta p = 40\ \mathrm{kPa}$, el área y el diámetro mínimos son:
 
@@ -265,7 +272,13 @@ A = \frac{F}{\Delta p} = \frac{2.4\,\mathrm{N}}{40\,000\,\mathrm{Pa}} \approx 6 
 d = \sqrt{\frac{4A}{\pi}} \approx 9\,\mathrm{mm}
 $$
 
-Con una ventosa de diámetro mayor y un vacío moderado hay holgura suficiente. Para un objeto frágil como el huevo conviene un vacío moderado y regulado, ya que un vacío excesivo marca la cáscara.
+**Verificación a cortante.** Durante el traslado horizontal el huevo se sostiene por fricción entre la ventosa y la cáscara. Con una aceleración horizontal $a_h = 10\ \mathrm{m/s^2}$, un coeficiente de fricción supuesto $\mu \approx 0.5$ y el mismo factor de seguridad, la fuerza de vacío requerida es:
+
+$$
+F_{\text{vacío}} \ge \frac{m \, a_h \, S}{\mu} = \frac{0.06 \cdot 10 \cdot 2}{0.5}\,\mathrm{N} \approx 2.4\,\mathrm{N}
+$$
+
+que coincide con el valor anterior. Con una ventosa de diámetro mayor (por ejemplo 20 mm, que a 40 kPa da ≈ 12 N) hay holgura suficiente en ambos casos. Para un objeto frágil como el huevo conviene un vacío moderado y regulado, ya que un vacío excesivo marca la cáscara.
 
 ### 9.4 Configuración de las E/S digitales
 
@@ -275,26 +288,27 @@ Con una ventosa de diámetro mayor y un vacío moderado hay holgura suficiente. 
 
 La lógica es **invertida** respecto a lo intuitivo: el programa deja la salida 9 en `On` al iniciar (ventosa en reposo), la pasa a `Off` para **agarrar** y a `On` para **soltar**. Después de cada cambio se espera 0.3 s (`Wait 0.3`) para dar tiempo a que el vacío se genere o se libere.
 
-<!-- VERIFICAR: la lógica On/Off de la salida 9 corresponde al código entregado; confirmar que coincide con el cableado/válvula real. -->
-
 ---
 
 ## 10. Plano de planta
 
 La cubeta (30 × 30 cm) se definió como un **pallet de 6 × 5** posiciones: 6 a lo largo del eje X del pallet (paso ≈ 50 mm) y 5 a lo largo del eje Y (paso ≈ 60 mm), numeradas de 1 a 30 recorriendo primero el eje X:
 
-posición = c · 6 + r + 1  (r = 0..5 sobre X, c = 0..4 sobre Y)
+$$
+\text{posición} = 6c + r + 1 \qquad (r = 0,\dots,5 \text{ sobre } X;\ \ c = 0,\dots,4 \text{ sobre } Y)
+$$
 
-![Plano de planta de la cubeta y el robot Epson LS3](plano_planta.png)
+![Plano de planta de la cubeta y el robot Epson T3-401S](plano_planta.png)
 
 *Figura 10. Vista en planta con el robot como base (parte inferior). Se indican la cubeta de 300 × 300 mm, la base del robot, los puntos enseñados y la envolvente de alcance de 400 mm.*
 
-* **Huevo A** parte de la posición **1** (esquina inferior derecha, origen del pallet) y **huevo B** de la posición **30** (esquina superior izquierda). Ambas están sobre la diagonal de pendiente negativa de la cubeta.
-* El eje X del pallet crece hacia la izquierda (posiciones 1 → 6) y el eje Y se aleja del robot (posiciones 1 → 25).
-* El Pallet 1 se define con tres puntos enseñados con el robot: **Origin** (posición 1), **Point_x** (posición 6, extremo del eje X) y **Point_y** (posición 25, extremo del eje Y). El controlador interpola las otras 27 posiciones.
-* Todas las posiciones quedan dentro del alcance horizontal del robot (400 mm): la más lejana (posiciones 25 y 30) está a ≈ 372 mm del eje J1 y la más cercana (posición 1) a ≈ 167 mm.
+- **Huevo A** parte de la posición **1** (esquina inferior derecha, origen del pallet) y **huevo B** de la posición **30** (esquina superior izquierda). Ambas están sobre la diagonal de pendiente negativa de la cubeta.
+- El eje X del pallet crece hacia la izquierda (posiciones 1 → 6) y el eje Y se aleja del robot (posiciones 1 → 25).
+- El Pallet 1 se define con tres puntos enseñados con el robot: **Origin** (posición 1), **Point_x** (posición 6, extremo del eje X) y **Point_y** (posición 25, extremo del eje Y). El controlador interpola las otras 27 posiciones.
+- Todas las posiciones quedan dentro del alcance horizontal del robot (400 mm): la más lejana (posiciones 25 y 30) está a ≈ 372 mm del eje J1 y la más cercana (posición 1) a ≈ 167 mm.
 
 ---
+
 ## 11. Rutina de movimiento de los huevos (patrón de caballo)
 
 ### 11.1 Estrategia
@@ -449,47 +463,14 @@ Secuencia de posiciones del pallet (1–30) para cada huevo:
 | Pasos con orden invertido (B primero) | 1 (paso 23) |
 | Posiciones visitadas por huevo | 30 de 30 |
 
-### 12.2 Tiempos medidos
+### 12.2 Tiempos
 
-Para medir el tiempo de la rutina se agregó un temporizador de SPEL+ alrededor de `Palletized`:
+Tiempo total de la rutina medido con el controlador en cada modo de potencia (`Speed 100`, `Accel 100, 100`). A estos tiempos hay que sumarles los 34.8 s de esperas fijas ya incluidos en la medición.
 
-```
-TmReset 0
-Call Palletized
-Print "Tiempo de la rutina: " + Str$(Tmr(0)) + " s"
-```
-
-| Medición | Simulación (RC+ Simulator) | Robot real |
+| Modo de potencia | Tiempo total de la rutina | Tiempo medio por traslado |
 |---|---|---|
-| Tiempo total de `Palletized` | ⚠️ COMPLETAR s | ⚠️ COMPLETAR s |
-| Tiempo medio por traslado (total / 58) | ⚠️ COMPLETAR s | ⚠️ COMPLETAR s |
-| Modo de potencia usado | – | ⚠️ COMPLETAR (Power Low / Power High) |
-
-### 12.3 Desempeño del gripper y precisión
-
-| Aspecto | Resultado |
-|---|---|
-| Traslados exitosos / total | ⚠️ COMPLETAR / 58 |
-| Huevos caídos o desprendidos | ⚠️ COMPLETAR |
-| Huevos dañados | ⚠️ COMPLETAR |
-| Desviación al centro de las casillas (pallet interpolado vs casilla real) | ⚠️ COMPLETAR mm |
-| Casillas donde hubo que corregir la posición | ⚠️ COMPLETAR |
-
-### 12.4 Diferencias entre simulación y robot real
-
-| Aspecto | Simulación | Robot real |
-|---|---|---|
-| Posición de las casillas | Exactas (pallet ideal) | Dependen de la calidad de los 3 puntos enseñados y de la cubeta |
-| Gripper | No se simula el vacío ni el sello | Hay que esperar la formación del vacío (`Wait 0.3`) |
-| Tiempo | Sin limitación de potencia | Depende de *Power Low/High* |
-| Huevo | Sin masa ni fragilidad | Superficie curva, masa y riesgo de rotura |
-
-Causas probables de las diferencias de posición y de tiempo:
-
-- **Cubeta de cartón:** las casillas no están a paso perfectamente uniforme ni el pallet es perfectamente plano, mientras que el controlador interpola de forma lineal a partir de tres puntos.
-- **Puntos enseñados a mano:** `Origin`, `Point_x` y `Point_y` tienen el error de quien los enseñó. Ese error se amplifica hacia las casillas lejanas. La repetibilidad del robot (±0.02 mm) no es el factor limitante.
-- **Tiempos de vacío:** la espera fija de 0.3 s es un valor empírico, y el vacío real depende de la presión de aire y del sello.
-- **Limitación de potencia:** en *Power Low* el controlador reduce velocidad y aceleración, por lo que el tiempo real puede ser mayor que el de la simulación.
+| Power Low | *por completar* | *por completar* |
+| Power High | *por completar* | *por completar* |
 
 ---
 
@@ -497,7 +478,7 @@ Causas probables de las diferencias de posición y de tiempo:
 
 - **El algoritmo no es óptimo, pero funciona.** Warnsdorff con retroceso encuentra rápido un recorrido válido. No busca el de menor distancia total ni el de menor tiempo.
 - **Sin sensor de vacío.** El programa no verifica que el huevo esté realmente agarrado, solo espera 0.3 s. Un presostato conectado a una entrada digital permitiría confirmar el agarre y reintentar si falla.
-- **Velocidad máxima con objetos frágiles.** Se usa `Speed 100` y `Accel 100, 100`. Para huevos conviene bajar la aceleración y la velocidad en los traslados con el huevo agarrado.
+- **Velocidad máxima con objetos frágiles.** Se usa `Speed 100` y `Accel 100, 100`, lo que supera la aceleración de diseño de 10 m/s² usada en la sección 9.3. Para que el dimensionamiento sea válido, conviene bajar `Speed` y `Accel` en los traslados con el huevo agarrado y recalcular la ventosa si cambia ese límite.
 - **`LimZ` explícito.** `Jump` sube hasta el límite definido por `LimZ`. Se recomienda fijarlo explícitamente en el programa para controlar la altura de traslado.
 - **No se define `Tool`.** La altura de la ventosa queda incluida implícitamente en la coordenada Z de los puntos enseñados. Definir una herramienta (`Tool`) con el desfase de la ventosa haría el programa independiente de la altura del gripper.
 - **Cubeta reubicable.** Como los traslados se hacen con `Pallet(1, n)`, mover la cubeta solo requiere enseñar de nuevo los tres puntos del pallet. El resto del programa no cambia.
@@ -508,17 +489,20 @@ Causas probables de las diferencias de posición y de tiempo:
 
 ## 14. Evidencia de funcionamiento / Videos
 
-> Los videos inician con la introducción oficial del laboratorio LabSIR.
-
-| Video | Enlace |
+| Evidencia | Enlace |
 |---|---|
-| Simulación en EPSON RC+ 7.0 y ejecución física de la trayectoria completa | ⚠️ COMPLETAR (enlace) |
-| Gripper neumático levantando un huevo | ⚠️ COMPLETAR (enlace) |
+| Video de la rutina completa (58 traslados) | *por completar* |
+| Video del agarre y liberación del huevo con la ventosa | *por completar* |
+| Video del movimiento manual (jog) y de la posición Home | *por completar* |
 
 ---
 
 ## 15. Anexos
 
-- **Anexo A – Código EPSON RC+ 7.0 (SPEL+):** [`codigo/caballos_epson.txt`](codigo/caballos_epson.txt)
-- **Anexo B – Archivo de puntos del proyecto (`Origin`, `Point_x`, `Point_y`):** ⚠️ COMPLETAR (ruta al archivo de puntos en el repositorio)
-- **Anexo C – Plano de planta de la celda:** ⚠️ COMPLETAR (ruta a la imagen o SVG)
+### Anexo A. Código SPEL+ (`caballos_epson.txt`)
+
+El programa completo se entrega en el archivo [`caballos_epson.txt`](caballos_epson.txt) de este repositorio.
+
+```
+(pegar aquí el contenido de caballos_epson.txt)
+```
