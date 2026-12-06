@@ -53,7 +53,7 @@ El programa (`caballos_epson.txt`, SPEL+) hace tres cosas:
 | Montaje | Sobre mesa | Piso, pared, techo | Piso, pared, techo, inclinado |
 | Aplicaciones típicas | Pick & place, ensamble de piezas pequeñas, alimentación de piezas, inspección | Manipulación, ensamble, soldadura, dispensado | Ensamble, manipulación de piezas, empaque, aplicaciones de laboratorio |
 
-> Los valores del T3-401S provienen de las hojas de datos y el manual de Epson. Los del MH6 y el IRB 140 son de las hojas de datos de Yaskawa y ABB.
+
 
 **Lectura de la tabla.** El T3-401S es un robot mucho más pequeño y liviano (16 kg frente a 98–130 kg) que trabaja en un volumen reducido, pero es el más repetible y rápido en el plano horizontal. Al ser SCARA tiene solo 4 grados de libertad. Es rígido en Z y flexible en el plano XY, justo lo que se necesita para tomar un huevo y dejarlo en una casilla de la cubeta. No puede orientar la herramienta en X o Y, algo que sí hacen el MH6 y el IRB 140 con sus 6 ejes.
 
