@@ -14,9 +14,8 @@
 9. [Gripper neumático por vacío](#9-gripper-neumático-por-vacío)
 10. [Plano de planta](#10-plano-de-planta)
 11. [Rutina de movimiento de los huevos (patrón de caballo)](#11-rutina-de-movimiento-de-los-huevos-patrón-de-caballo)
-12. [Resultados](#12-resultados)
-13. [Análisis, limitaciones y mejoras](#13-análisis-limitaciones-y-mejoras)
-14. [Evidencia de funcionamiento / Videos](#14-evidencia-de-funcionamiento--videos)
+12. [Análisis, limitaciones y mejoras](#12-análisis-limitaciones-y-mejoras)
+13. [Evidencia de funcionamiento / Videos](#13-evidencia-de-funcionamiento--videos)
 
 ---
 
