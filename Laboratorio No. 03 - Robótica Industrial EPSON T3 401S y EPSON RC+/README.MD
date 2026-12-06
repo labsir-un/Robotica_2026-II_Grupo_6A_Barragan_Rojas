@@ -435,18 +435,10 @@ Secuencia de posiciones del pallet (1–30) para cada huevo:
 
 
 
-## 12. Análisis, limitaciones y mejoras
-
-- **El algoritmo no es óptimo, pero funciona.** Warnsdorff con retroceso encuentra rápido un recorrido válido. No busca el de menor distancia total ni el de menor tiempo.
-- **Sin sensor de vacío.** El programa no verifica que el huevo esté realmente agarrado, solo espera 0.3 s. Un presostato conectado a una entrada digital permitiría confirmar el agarre y reintentar si falla.
-- **Velocidad máxima con objetos frágiles.** Se usa `Speed 100` y `Accel 100, 100`. Para huevos conviene bajar la aceleración y la velocidad en los traslados con el huevo agarrado.
-- **`LimZ` explícito.** `Jump` sube hasta el límite definido por `LimZ`. Se recomienda fijarlo explícitamente en el programa para controlar la altura de traslado.
-- **No se define `Tool`.** La altura de la ventosa queda incluida implícitamente en la coordenada Z de los puntos enseñados. Definir una herramienta (`Tool`) con el desfase de la ventosa haría el programa independiente de la altura del gripper.
-- **Cubeta reubicable.** Como los traslados se hacen con `Pallet(1, n)`, mover la cubeta solo requiere enseñar de nuevo los tres puntos del pallet. El resto del programa no cambia.
 
 **Conclusión.** El laboratorio permitió comparar tres robots de distinta arquitectura, operar el T3-401S manualmente y por programa, y resolver un problema combinatorio (recorrido de caballo para dos huevos sin colisiones) integrando planificación y verificación en el controlador con un gripper de vacío comandado por una salida digital.
 
 ---
 
-## 13. Evidencia de funcionamiento / Videos
+## 12. Evidencia de funcionamiento / Videos
 
