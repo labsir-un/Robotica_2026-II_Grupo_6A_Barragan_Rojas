@@ -300,7 +300,6 @@ Vista en planta de la cubeta (filas = índice `r`, columnas = índice `c`):
 
 - **Huevo A** parte de la posición **1** (esquina del origen del pallet) y **huevo B** de la posición **30** (esquina opuesta).
 - El `Pallet 1` se define con tres puntos enseñados con el robot: `Origin` (posición 1), `Point_x` (posición 6, extremo del eje X) y `Point_y` (posición 25, extremo del eje Y). El controlador interpola las otras 27 posiciones.
-- Ubicación de la base del robot respecto a la cubeta: ⚠️ COMPLETAR (agregar foto o esquema de la celda con la base del robot, la cubeta y los ejes X/Y del pallet).
 
 ---
 
