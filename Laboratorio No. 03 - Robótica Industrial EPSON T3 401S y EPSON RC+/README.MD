@@ -281,43 +281,20 @@ La lógica es **invertida** respecto a lo intuitivo: el programa deja la salida 
 
 ## 10. Plano de planta
 
-La cubeta de cartón (≈ 30 × 30 cm, 30 posiciones) está fijada con cinta sobre la mesa de la celda, frente al robot. Se definió como un **pallet de 6 × 5** posiciones (6 a lo largo del eje X del pallet y 5 a lo largo del eje Y), numeradas de 1 a 30 recorriendo primero el eje X:
+La cubeta (30 × 30 cm) se definió como un **pallet de 6 × 5** posiciones: 6 a lo largo del eje X del pallet (paso ≈ 50 mm) y 5 a lo largo del eje Y (paso ≈ 60 mm), numeradas de 1 a 30 recorriendo primero el eje X:
 
-```
-posición = c · 6 + r + 1      (r = 0..5 sobre X,  c = 0..4 sobre Y)
-```
+posición = c · 6 + r + 1  (r = 0..5 sobre X, c = 0..4 sobre Y)
 
-El plano está visto **desde arriba, con la base del robot en la parte inferior**. El eje X del pallet apunta hacia el frente (alejándose del robot) y el eje Y hacia la izquierda. Los dos huevos arrancan en **esquinas opuestas, sobre la diagonal de pendiente negativa**: el **huevo A** abajo a la derecha (la más cercana al robot) y el **huevo B** arriba a la izquierda (la más lejana).
+![Plano de planta de la cubeta y el robot Epson LS3](plano_planta.png)
 
-```mermaid
-block-beta
-    columns 5
-    p30["30 · Huevo B (inicio)"] p24["24"] p18["18"] p12["12"] p6["6 · Point_x"]
-    p29["29"] p23["23"] p17["17"] p11["11"] p5["5"]
-    p28["28"] p22["22"] p16["16"] p10["10"] p4["4"]
-    p27["27"] p21["21"] p15["15"] p9["9"] p3["3"]
-    p26["26"] p20["20"] p14["14"] p8["8"] p2["2"]
-    p25["25 · Point_y"] p19["19"] p13["13"] p7["7"] p1["1 · Huevo A (inicio) · Origin"]
-    space:5
-    robot["Base del robot EPSON T3-401S"]:5
+*Figura 10. Vista en planta con el robot como base (parte inferior). Se indican la cubeta de 300 × 300 mm, la base del robot, los puntos enseñados y la envolvente de alcance de 400 mm.*
 
-    classDef egg fill:#f9d56e,stroke:#b8860b,color:#000
-    classDef ref fill:#cfe8ff,stroke:#1f6feb,color:#000
-    classDef rob fill:#e0e0e0,stroke:#555,color:#000
-    class p30,p1 egg
-    class p6,p25 ref
-    class robot rob
-```
+* **Huevo A** parte de la posición **1** (esquina inferior derecha, origen del pallet) y **huevo B** de la posición **30** (esquina superior izquierda). Ambas están sobre la diagonal de pendiente negativa de la cubeta.
+* El eje X del pallet crece hacia la izquierda (posiciones 1 → 6) y el eje Y se aleja del robot (posiciones 1 → 25).
+* El Pallet 1 se define con tres puntos enseñados con el robot: **Origin** (posición 1), **Point_x** (posición 6, extremo del eje X) y **Point_y** (posición 25, extremo del eje Y). El controlador interpola las otras 27 posiciones.
+* Todas las posiciones quedan dentro del alcance horizontal del robot (400 mm): la más lejana (posiciones 25 y 30) está a ≈ 372 mm del eje J1 y la más cercana (posición 1) a ≈ 167 mm.
 
-| Elemento | Posición del pallet | Ubicación en el plano |
-|---|---|---|
-| Huevo A (inicio) y `Origin` | 1 | Abajo a la derecha (cerca del robot) |
-| `Point_x` (extremo del eje X) | 6 | Arriba a la derecha |
-| `Point_y` (extremo del eje Y) | 25 | Abajo a la izquierda |
-| Huevo B (inicio) | 30 | Arriba a la izquierda (lejos del robot) |
-
-- **Huevo A** parte de la posición **1** (esquina del origen del pallet) y **huevo B** de la posición **30** (esquina opuesta).
-- El `Pallet 1` se define con tres puntos enseñados con el robot: `Origin` (posición 1), `Point_x` (posición 6) y `Point_y` (posición 25). El controlador interpola las otras 27 posiciones.
+---
 ## 11. Rutina de movimiento de los huevos (patrón de caballo)
 
 ### 11.1 Estrategia
