@@ -25,11 +25,11 @@
 
 En este laboratorio se trabajó con el manipulador SCARA **EPSON T3-401S** y el software **EPSON RC+ 7.0**. Se comparó el robot con el Motoman MH6 y el ABB IRB 140 (laboratorios anteriores), se documentaron su configuración Home, el movimiento manual y los niveles de velocidad, y se utilizo un **gripper neumático por vacío** (ventosa) capaz de levantar un huevo.
 
-La tarea práctica consistió en mover **dos huevos** ubicados inicialmente en esquinas opuestas de una cubeta de 30 posiciones (6×5), de forma **alternada** (un huevo y luego el otro), de manera que **cada huevo pase por las 30 posiciones** de la cubeta y con la restricción de que **solo se mueven como un caballo de ajedrez**. Esto equivale a encontrar un *recorrido del caballo* (camino hamiltoniano) para cada huevo, sin que los dos coincidan en la misma casilla en ningún paso.
+La tarea práctica consistió en mover **dos huevos** ubicados inicialmente en esquinas opuestas de una cubeta de 30 posiciones (6×5), de forma **alternada** (un huevo y luego el otro), de manera que **cada huevo pase por las 30 posiciones** de la cubeta y con la restricción de que **solo se mueven como un caballo de ajedrez**. Esto equivale a encontrar un *recorrido del caballo*  para cada huevo, sin que los dos coincidan en la misma casilla en ningún paso.
 
 El programa (`caballos_epson.txt`, SPEL+) hace tres cosas:
 
-1. **Calcula** un recorrido del caballo para cada huevo (heurística de Warnsdorff con retroceso).
+1. **Calcula** un recorrido del caballo para cada huevo.
 2. **Verifica** que los dos recorridos no colisionen (misma casilla en el mismo paso) ni se intercambien de casilla.
 3. **Ejecuta** los 58 traslados (29 por huevo) con una cubeta definida como `Pallet` y un gripper de vacío comandado por la salida digital 9.
 
