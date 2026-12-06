@@ -23,7 +23,7 @@
 
 ## 1. Resumen
 
-En este laboratorio se trabajó con el manipulador SCARA **EPSON T3-401S** y el software **EPSON RC+ 7.0**. Se comparó el robot con el Motoman MH6 y el ABB IRB 140 (laboratorios anteriores), se documentaron su configuración Home, el movimiento manual y los niveles de velocidad, y se diseñó un **gripper neumático por vacío** (ventosa) capaz de levantar un huevo.
+En este laboratorio se trabajó con el manipulador SCARA **EPSON T3-401S** y el software **EPSON RC+ 7.0**. Se comparó el robot con el Motoman MH6 y el ABB IRB 140 (laboratorios anteriores), se documentaron su configuración Home, el movimiento manual y los niveles de velocidad, y se utilizo un **gripper neumático por vacío** (ventosa) capaz de levantar un huevo.
 
 La tarea práctica consistió en mover **dos huevos** ubicados inicialmente en esquinas opuestas de una cubeta de 30 posiciones (6×5), de forma **alternada** (un huevo y luego el otro), de manera que **cada huevo pase por las 30 posiciones** de la cubeta y con la restricción de que **solo se mueven como un caballo de ajedrez**. Esto equivale a encontrar un *recorrido del caballo* (camino hamiltoniano) para cada huevo, sin que los dos coincidan en la misma casilla en ningún paso.
 
