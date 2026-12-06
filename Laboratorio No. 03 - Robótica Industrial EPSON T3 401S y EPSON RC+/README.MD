@@ -73,10 +73,10 @@ En Epson, la posición **Home** es una posición **definida por el usuario** que
 
 | Articulación | Descripción | Valor en pulsos | Valor en unidades |
 |---|---|---|---|
-| J1 | Rotación del brazo 1 | ⚠️ COMPLETAR | ⚠️ COMPLETAR (°) |
-| J2 | Rotación del brazo 2 | ⚠️ COMPLETAR | ⚠️ COMPLETAR (°) |
-| J3 | Eje Z (subida/bajada) | ⚠️ COMPLETAR | ⚠️ COMPLETAR (mm) |
-| J4 | Rotación U de la herramienta | ⚠️ COMPLETAR | ⚠️ COMPLETAR (°) |
+| J1 | Rotación del brazo 1 | 204800 | 90 (°) |
+| J2 | Rotación del brazo 2 | 0 | 0 (°) |
+| J3 | Eje Z (subida/bajada) | 0 | 0 (mm) |
+| J4 | Rotación U de la herramienta | 0 | 0 (°) |
 
 
 
