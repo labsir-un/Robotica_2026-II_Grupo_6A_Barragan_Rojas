@@ -441,4 +441,4 @@ Secuencia de posiciones del pallet (1–30) para cada huevo:
 
 ## 12. Evidencia de funcionamiento / Videos
 
-[![Ver el video](https://img.youtu.be/5xo71Ise19k/hqdefault.jpg)](https://youtu.be/5xo71Ise19k)
+[![Ver el video](https://img.youtube.com/watch?v=5xo71Ise19k/hqdefault.jpg)](https://youtu.be/5xo71Ise19k)
