@@ -264,87 +264,32 @@ flowchart TD
 
 ## 9. Verificación de la arquitectura ROS 2
 
-Durante la ejecución simultánea de `turtlesim_node` y `move_turtle`, se inspeccionó la arquitectura activa con las herramientas de diagnóstico de ROS 2.
+Durante la ejecución simultánea de `turtlesim_node` y `move_turtle` en Ubuntu 26.04 LTS con ROS 2 Lyrical Luth, se verificó la arquitectura de comunicación activa utilizando las herramientas de inspección de ROS 2. La ejecución en consola de estos comandos, sus salidas en tiempo real y el grafo generado por `rqt_graph` se pueden apreciar directamente en el [video explicativo (Sección 11)](#11-video-explicativo).
 
-### 9.1 `ros2 node list`
-
-Lista los nodos activos en el grafo de ROS 2, verificando que tanto el simulador (`/turtlesim`) como el controlador desarrollado (`/turtle_controller`) están registrados y en ejecución.
-
-```text
-/turtle_controller
-/turtlesim
-```
-
-<!-- COMPLETAR: reemplazar el bloque anterior o adjuntar captura si la salida real incluye nodos adicionales (por ejemplo, rqt). -->
-
-### 9.2 `ros2 topic list`
-
-Muestra todos los canales de publicación/suscripción disponibles, confirmando la creación de los tópicos de velocidad y pose tanto para `turtle1` como para `turtle2`.
-
-```text
-/parameter_events
-/rosout
-/turtle1/cmd_vel
-/turtle1/color_sensor
-/turtle1/pose
-/turtle2/cmd_vel
-/turtle2/color_sensor
-/turtle2/pose
-```
-
-<!-- COMPLETAR: verificar contra la salida exacta obtenida en tu consola. -->
-
-### 9.3 `ros2 topic echo /turtle1/pose`
-
-Imprime en tiempo real los mensajes `turtlesim_msgs/msg/Pose` publicados por `/turtlesim`, permitiendo verificar la posición $(x, y)$, orientación $\theta$ y velocidades instantáneas de la tortuga líder que alimentan tanto al modo automático como al controlador de `turtle2`.
-
-```text
-<!-- COMPLETAR: pegar aquí 1 o 2 mensajes reales de la salida de `ros2 topic echo /turtle1/pose`. -->
-```
-
-### 9.4 `ros2 topic info /turtle1/cmd_vel`
-
-Inspecciona el tipo de mensaje (`geometry_msgs/msg/Twist`) y la cantidad de publicadores y suscriptores conectados al tópico de velocidad de `turtle1`, verificando que `/turtle_controller` publica y `/turtlesim` recibe los comandos (1 publicador, 1 suscriptor).
-
-```text
-<!-- COMPLETAR: pegar aquí la salida real de `ros2 topic info /turtle1/cmd_vel`. -->
-```
-
-### 9.5 `ros2 service list`
-
-Muestra los servicios expuestos por los nodos activos, entre ellos `/spawn`, `/reset` y `/turtle1/set_pen`, utilizados por el controlador para generar `turtle2`, reiniciar la simulación y conmutar el lápiz.
-
-```text
-<!-- COMPLETAR: pegar aquí la salida real de `ros2 service list`. -->
-```
-
-### 9.6 Visualización con `rqt_graph`
-
-`rqt_graph` genera la representación gráfica del grafo de cómputo en ejecución, evidenciando el flujo bidireccional de tópicos entre `/turtle_controller` y `/turtlesim` para ambas tortugas (`/turtle1/*` y `/turtle2/*`).
-
-![Grafo de nodos y tópicos en rqt_graph](images/rqt_graph.png)
-
-<!-- COMPLETAR: guardar la captura de rqt_graph en images/rqt_graph.png (o ajustar la ruta). -->
+| Comando / Herramienta | Qué permite observar | Relación con la arquitectura ROS 2 |
+|---|---|---|
+| `ros2 node list` | Lista los nodos activos en ejecución (`/turtlesim` y `/turtle_controller`). | Confirma el registro e independencia modular entre el simulador y el controlador propio. |
+| `ros2 topic list` | Muestra los tópicos disponibles, incluidos `/turtle1/cmd_vel`, `/turtle1/pose`, `/turtle2/cmd_vel` y `/turtle2/pose`. | Evidencia la creación de los canales de comunicación para ambas tortugas tras invocar `/spawn`. |
+| `ros2 topic echo /turtle1/pose` | Imprime en tiempo real los mensajes `turtlesim_msgs/msg/Pose` ($x$, $y$, $\theta$ y velocidades) de la tortuga líder. | Muestra el flujo de retroalimentación que consume `/turtle_controller` para la evasión de bordes y el seguimiento de `turtle2`. |
+| `ros2 topic info /turtle1/cmd_vel` | Indica el tipo de mensaje (`geometry_msgs/msg/Twist`) y el conteo de conexiones (1 publicador y 1 suscriptor). | Verifica el acoplamiento publicación/suscripción entre `/turtle_controller` (publicador) y `/turtlesim` (suscriptor). |
+| `ros2 service list` | Enumera los servicios expuestos por los nodos, entre ellos `/spawn`, `/reset` y `/turtle1/set_pen`. | Confirma las interfaces síncronas/asíncronas usadas para crear `turtle2`, reiniciar la simulación y conmutar el lápiz. |
+| `rqt_graph` | Genera el diagrama visual de nodos y tópicos activos en tiempo real. | Permite validar de forma gráfica el flujo bidireccional de datos entre `/turtle_controller` y `/turtlesim` para ambas tortugas. |
 
 ---
 
 ## 10. Evidencia de funcionamiento
 
-<!-- COMPLETAR: guardar las capturas en la carpeta images/ con estos nombres o actualizar las rutas. -->
+La evidencia completa de la ejecución en **Ubuntu 26.04 LTS** con **ROS 2 Lyrical Luth** se puede revisar en tiempo real en el [video explicativo (Sección 11)](#11-video-explicativo), donde se demuestran todos los requerimientos del laboratorio:
 
-| Prueba | Evidencia |
-|---|---|
-| **Control manual con flechas** | ![Control manual](images/control_manual.png) |
-| **Figuras geométricas (`S` cuadrado y `T` triángulo)** | ![Figuras geométricas](images/figuras_geometricas.png) |
-| **Letras personalizadas (`J`, `M`, `R`, `C`, `D`, `A`, `B`)** | ![Letras personalizadas](images/letras_personalizadas.png) |
-| **Sistema líder-seguidor (`turtle1` y `turtle2`)** | ![Sistema líder-seguidor](images/lider_seguidor.png) |
-| **Inspección de consola ROS 2** | ![Consola ROS 2](images/inspeccion_ros2.png) |
+- **Control manual con teclado:** desplazamiento lineal y angular de `turtle1` con las flechas direccionales (`↑`, `↓`, `←`, `→`) y detención inmediata con `Q`.
+- **Acciones complementarias y trayectorias automáticas:** trazado del cuadrado (`S`), triángulo equilátero (`T`), activación/desactivación del lápiz (`P`), modo autónomo con evasión de bordes (`O`) y reinicio completo de la simulación (`Z`).
+- **Dibujo de letras personalizadas:** ejecución desde teclado de las iniciales de los integrantes del equipo (`J`, `M`, `R`, `C`, `D`, `A`, `B`), incluyendo el levantamiento automático del lápiz en la letra `C`.
+- **Sistema líder-seguidor:** creación automática de `turtle2` mediante `/spawn` y seguimiento continuo hacia `turtle1` tanto en control manual como durante trayectorias automáticas, respetando la distancia de parada.
+- **Inspección de la arquitectura ROS 2:** salida en consola de `ros2 node list`, `ros2 topic list`, `ros2 topic echo /turtle1/pose`, `ros2 topic info /turtle1/cmd_vel`, `ros2 service list` y visualización del grafo en `rqt_graph`.
 
 ---
 
 **Conclusión.** La implementación en ROS 2 Lyrical Luth permitió consolidar la arquitectura de nodos, tópicos y servicios en Python (`rclpy`) sin depender de nodos preconstruidos como `turtle_teleop_key`. El diseño basado en un temporizador a 20 Hz con cola de segmentos no bloqueante hizo posible combinar control manual, figuras geométricas, letras personalizadas (incluyendo control de lápiz intercalado en `C`), evasión automática de bordes y seguimiento continuo de `turtle2` mediante control proporcional dentro de un solo nodo modular y estable.
-
----
 
 ## 11. Video explicativo
 
