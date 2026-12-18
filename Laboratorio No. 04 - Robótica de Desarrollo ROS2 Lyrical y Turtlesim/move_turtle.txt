@@ -1,0 +1,449 @@
+import random
+import sys
+import select
+import termios
+import tty
+import time
+import math
+import rclpy
+
+from std_srvs.srv import Empty
+from turtlesim_msgs.srv import SetPen, Spawn
+from turtlesim_msgs.msg import Pose
+from rclpy.node import Node
+from geometry_msgs.msg import Twist
+
+
+def get_key(timeout=0.02):
+    """Lee una tecla (incluidas flechas) sin esperar Enter."""
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        rlist, _, _ = select.select([sys.stdin], [], [], timeout)
+        if rlist:
+            key = sys.stdin.read(1)
+            if key == '\x1b':  # Las flechas envían 3 caracteres
+                key += sys.stdin.read(2)
+            return key
+        return None
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+
+
+class TurtleController(Node):
+    def __init__(self):
+        super().__init__('turtle_controller')
+        self.publisher_ = self.create_publisher(Twist, '/turtle1/cmd_vel', 10)
+
+        # Suscriptor para conocer la posición actual de turtle1
+        self.pose = None
+        self.pose_sub = self.create_subscription(
+            Pose, '/turtle1/pose', self.pose_callback, 10
+        )
+
+        # Clientes de servicios
+        self.reset_client = self.create_client(Empty, '/reset')
+        self.pen_client = self.create_client(SetPen, '/turtle1/set_pen')
+        self.spawn_client = self.create_client(Spawn, '/spawn')
+
+        self.pen_off = False
+
+        # Estado unificado para movimientos no bloqueantes
+        self.mode = 'idle'          # 'idle' | 'trajectory' | 'auto'
+        self.trajectory_queue = []  # lista de (linear_x, angular_z, duracion)
+        self.current_step = None    # (linear_x, angular_z, tiempo_fin)
+
+        # Variables para el modo automático ('auto')
+        self.auto_angular = 0.0
+        self.last_turn_time = 0.0
+
+        #TURTLE 2 --------------------------------------
+        # --- Configuración de turtle2 (seguidora) ---
+        self.turtle2_pub = self.create_publisher(Twist, '/turtle2/cmd_vel', 10)
+        self.turtle2_pose = None
+        self.turtle2_pose_sub = self.create_subscription(
+            Pose, '/turtle2/pose', self.turtle2_pose_callback, 10
+        )
+        self.follower_enabled = True
+        self.stop_distance = 0.8  # distancia mínima para no montarse sobre turtle1
+
+        # Crea turtle2 al iniciar el nodo (si turtlesim_node ya está abierto)
+        self.spawn_turtle(name='turtle2', x=1.0, y=1.0, theta=0.0)
+
+        #TEMPORIZADOR
+        # Único temporizador de control a 20 Hz (cada 0.05 s)
+        self.control_timer = self.create_timer(0.05, self.control_loop)
+
+    def pose_callback(self, msg):
+        self.pose = msg
+
+    def push(self, msg):
+        """Publica un mensaje Twist y lo registra en consola."""
+        self.publisher_.publish(msg)
+        self.get_logger().info(
+            f'Velocidad -> lineal: {msg.linear.x:.2f}, angular: {msg.angular.z:.2f}'
+        )
+
+    def cancel_motion(self):
+        """Cancela cualquier trayectoria o modo automático en curso."""
+        self.mode = 'idle'
+        self.trajectory_queue.clear()
+        self.current_step = None
+
+    def start_trajectory(self, steps):
+        """Carga una secuencia de segmentos (linear_x, angular_z, duracion)."""
+        self.cancel_motion()
+        self.trajectory_queue = list(steps)
+        self.mode = 'trajectory'
+
+    def control_loop(self):
+        """Bucle principal no bloqueante ejecutado cada 0.05 s."""
+        now = time.monotonic()
+
+        if self.mode == 'trajectory':
+            self.trajectory_step(now)
+        elif self.mode == 'auto':
+            self.auto_step(now)
+
+        # Aquí mismo podrás llamar a 
+        self.follower_step() #para turtle2,
+        # fuera del if/elif, para que siga a turtle1 en cualquier modo.
+
+    def trajectory_step(self, now):
+        """Ejecuta el segmento actual (o cambio de lápiz) y avanza al terminar."""
+        while self.current_step is None or now >= self.current_step[2]:
+            if not self.trajectory_queue:
+                self.current_step = None
+                self.mode = 'idle'
+                self.push(Twist())
+                self.get_logger().info('Trayectoria finalizada')
+                return
+
+            step = self.trajectory_queue.pop(0)
+            if step[0] == 'pen':
+                self.set_pen(step[1])
+                self.current_step = (0.0, 0.0, now + 0.1)  # espera breve para aplicar el servicio
+                return
+
+            lin, ang, duration = step
+            self.current_step = (lin, ang, now + duration)
+            self.get_logger().info(
+                f'Paso -> lin: {lin:.2f}, ang: {ang:.2f} ({duration:.2f}s)'
+            )
+
+        lin, ang, _ = self.current_step
+        msg = Twist()
+        msg.linear.x = float(lin)
+        msg.angular.z = float(ang)
+        self.publisher_.publish(msg)
+
+    def auto_step(self, now):
+        """Avanza aleatoriamente y gira hacia el centro cerca de los bordes."""
+        if self.pose is None:
+            return
+
+        msg = Twist()
+        if (self.pose.x < 1.5 or self.pose.x > 9.5 or
+                self.pose.y < 1.5 or self.pose.y > 9.5):
+            dx = 5.5 - self.pose.x
+            dy = 5.5 - self.pose.y
+            target_angle = math.atan2(dy, dx)
+            angle_error = math.atan2(
+                math.sin(target_angle - self.pose.theta),
+                math.cos(target_angle - self.pose.theta)
+            )
+            if abs(angle_error) > 0.2:
+                msg.linear.x = 0.0
+                msg.angular.z = 2.5 if angle_error > 0 else -2.5
+            else:
+                msg.linear.x = 2.0
+                msg.angular.z = 0.0
+        else:
+            if now - self.last_turn_time > 1.0:
+                self.auto_angular = random.uniform(-2.0, 2.0)
+                self.last_turn_time = now
+            msg.linear.x = 2.0
+            msg.angular.z = self.auto_angular
+
+        self.publisher_.publish(msg)
+
+    def move_turtle(self, key):
+        msg = Twist()
+
+        # Cualquier tecla de control manual, parada, figura o reset cancela la rutina actual.
+        # La tecla 'P' (lápiz) queda fuera para poder alternarla sin interrumpir el dibujo.
+        if key in ('\x1b[A', '\x1b[B', '\x1b[D', '\x1b[C', 'q', 'Q', 's', 'S', 't', 'T', 'z', 'Z', 'j', 'J', 'd', 'D'):
+            self.cancel_motion()
+
+        if key == '\x1b[A':        # Flecha arriba: avanzar
+            msg.linear.x = 1.0
+            msg.angular.z = 0.0
+            self.push(msg)
+        elif key == '\x1b[B':      # Flecha abajo: retroceder
+            msg.linear.x = -1.0
+            msg.angular.z = 0.0
+            self.push(msg)
+        elif key == '\x1b[D':      # Flecha izquierda: girar izquierda
+            msg.linear.x = 0.0
+            msg.angular.z = 1.0
+            self.push(msg)
+        elif key == '\x1b[C':      # Flecha derecha: girar derecha
+            msg.linear.x = 0.0
+            msg.angular.z = -1.0
+            self.push(msg)
+        elif key in ('q', 'Q'):    # Q: detener
+            msg.linear.x = 0.0
+            msg.angular.z = 0.0
+            self.push(msg)
+        elif key in ('s', 'S'):    # S: cuadrado
+            self.square()
+        elif key in ('t', 'T'):    # T: triángulo equilátero
+            self.triangle()
+        elif key in ('z', 'Z'):    # Z:reiniciar posicion antes era R, se cambio porque R es inicial de Rojas
+            self.reset_turtle()
+        elif key in ('p', 'P'):    # P: activar / desactivar lápiz
+            self.toggle_pen()
+        elif key in ('o', 'O'):    # O: toggle modo automático antes era A, se cambio porque A es inicial de Andres
+            if self.mode == 'auto':
+                self.cancel_motion()
+                self.push(Twist())
+                self.get_logger().info('Modo automático desactivado')
+            else:
+                self.cancel_motion()
+                self.mode = 'auto'
+                self.last_turn_time = 0.0
+                self.get_logger().info('Modo automático activado')
+        
+        #funciones personalizadas nombres
+        #Julieth Manuela Rojas Castro
+        #Diego Andres Barragan Martinez
+        elif key in ('j', 'J'):    # J: Julieth
+            self.J()
+        elif key in ('m', 'M'):    # M: Manuela , Martinez
+            self.M()
+        elif key in ('r', 'R'):    # R: Rojas
+            self.R()
+        elif key in ('c', 'C'):    # C: Castro
+            self.C()
+        elif key in ('d', 'D'):    # D: Diego
+            self.D()
+        elif key in ('a', 'A'):    # A: Andres
+            self.A()
+        elif key in ('b', 'B'):    # B: Barragan
+            self.B()
+
+    def J(self): #jota
+        steps = []
+        steps.append((2.0, 0.0, 1.0)) #rayita
+        steps.append((0.0, -math.pi / 2.0, 1.0)) #-90 grados
+        steps.append((1.0, 0.0, 1.0)) #rayita
+        steps.append((math.pi / 2.0, -math.pi / 2.0, 1.0)) # kurbaaa
+        steps.append((1.0, 0.0, 1.0)) #rayita
+        self.start_trajectory(steps) #(linear_x, angular_z, duracion).
+
+    def M(self): #eme
+        steps = []
+        steps.append((0.0, math.pi / 2.0, 1.0)) # mirar al norte
+        steps.append((2.0, 0.0, 1.0)) #rayita
+        steps.append((0.0, -3*math.pi / 4.0, 1.0)) #-3pi/4 radianes
+        steps.append((math.sqrt(2), 0.0, 1.0)) #rayita
+        steps.append((0.0, math.pi / 2.0, 1.0)) #pi/2 radianes
+        steps.append((math.sqrt(2), 0.0, 1.0)) #rayita
+        steps.append((0.0, -3*math.pi / 4.0, 1.0)) #-3pi/4 radianes
+        steps.append((2.0, 0.0, 1.0)) #rayita
+        self.start_trajectory(steps) #(linear_x, angular_z, duracion).
+
+    def R(self): #erre
+        steps = []
+        steps.append((0.0, math.pi / 2.0, 1.0)) # mirar al norte
+        steps.append((2.0, 0.0, 1.0)) #rayita
+        steps.append((0.0, -math.pi / 2.0, 1.0)) #-pi/2 radianes
+        steps.append((1.5, 0.0, 1.0)) #rayita
+        steps.append((math.pi / 2.0, -math.pi, 1.0)) # kurba bobber
+        steps.append((1.5, 0.0, 1.0)) #rayita
+        steps.append((0.0, math.pi, 1.0)) #pi radianes
+        steps.append((1.5, 0.0, 1.0)) #rayita
+        steps.append((math.pi / 4.0, -math.pi / 2.0, 1.0)) #-pi/2 radianes
+        steps.append((0.5, 0.0, 1.0)) #rayita
+        self.start_trajectory(steps) #(linear_x, angular_z, duracion).
+
+    def C(self): #ce
+        steps = []
+        steps.append(('pen', True)) # levantar lápiz
+        steps.append((2.0, 0.0, 1.0)) # separarse
+        steps.append((0.0, math.pi, 1.0)) # mirar al oeste
+        steps.append(('pen', False)) # bajar lápiz
+        steps.append((1.0, 0.0, 1.0))
+        steps.append((math.pi, math.pi, 1.0)) # kuuuurrrbaaa
+        steps.append((1.0, 0.0, 1.0))
+        self.start_trajectory(steps) #(linear_x, angular_z, duracion).
+
+    def D(self): #de
+        steps = []
+        steps.append((0.0, math.pi / 2.0, 1.0)) # mirar al norte
+        steps.append((2.0, 0.0, 1.0)) #rayita
+        steps.append((0.0, -math.pi / 2.0, 1.0)) #-pi/2 radianes
+        steps.append((1.0, 0.0, 1.0))
+        steps.append((math.pi, -math.pi, 1.0)) # kuuuurrrbaaa
+        steps.append((1.0, 0.0, 1.0))
+        self.start_trajectory(steps) #(linear_x, angular_z, duracion).
+
+    def A(self): #a
+        steps = []
+        steps.append((0.0, math.pi / 2.0, 1.0)) # mirar al norte
+        steps.append((0.0, -math.atan2(1.0, 2.0), 1.0)) # -3pi/20 radianes A simetrica se supone que es un angulo de 23 grados
+        steps.append((math.sqrt(5), 0.0, 1.0)) #rayita simetrica dice, en un cuadrado 2 por 2
+        steps.append((0.0, -2.0 * math.atan2(2.0, 1.0), 1.0)) # a la derecha otra vez
+        steps.append((math.sqrt(5), 0.0, 1.0)) #rayita
+        steps.append((-math.sqrt(5) / 2.0, 0.0, 1.0)) #rayita retroceder
+        steps.append((0.0, -(math.pi - math.atan2(2.0, 1.0)), 1.0)) # a la derecha otra vez
+        steps.append((1.0, 0.0, 1.0)) #rayita del centro
+        self.start_trajectory(steps) #(linear_x, angular_z, duracion).
+
+    def B(self): #be
+        steps = []
+        steps.append((0.0, math.pi / 2.0, 1.0)) # mirar al norte
+        steps.append((2.0, 0.0, 1.0)) #rayita
+        steps.append((0.0, -math.pi / 2.0, 1.0)) #-pi/2 radianes
+        steps.append((1.5, 0.0, 1.0))
+        steps.append((math.pi / 2.0, -math.pi, 1.0)) # kuuuurrrbaaa
+        steps.append((1.5, 0.0, 1.0))
+        steps.append((0.0, -math.pi, 1.0)) #-pi radianes
+        steps.append((1.5, 0.0, 1.0))
+        steps.append((math.pi / 2.0, -math.pi, 1.0)) # kuuuurrrbaaa
+        steps.append((1.5, 0.0, 1.0))
+        self.start_trajectory(steps) #(linear_x, angular_z, duracion).
+
+    def square(self):
+        steps = []
+        for _ in range(4):
+            steps.append((2.0, 0.0, 1.0))            # avanzar 1 lado
+            steps.append((0.0, math.pi / 2.0, 1.0))  # girar 90 grados
+        self.start_trajectory(steps)
+
+    def triangle(self):
+        steps = []
+        for _ in range(3):
+            steps.append((2.0, 0.0, 1.0))                  # avanzar 1 lado
+            steps.append((0.0, 2.0 * math.pi / 3.0, 1.0))  # girar 120 grados
+        self.start_trajectory(steps)
+
+    def reset_turtle(self):
+        if not self.reset_client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().warning('Servicio /reset no disponible')
+            return
+
+        req = Empty.Request()
+        future = self.reset_client.call_async(req)
+        future.add_done_callback(self._on_reset_done)
+        self.pen_off = False
+        self.get_logger().info('Tortuga reiniciada')
+
+    def _on_reset_done(self, future):
+        # Espera a que termine /reset antes de volver a crear turtle2
+        self.turtle2_pose = None
+        self.spawn_turtle(name='turtle2', x=1.0, y=1.0, theta=0.0, wait=False)
+
+    def set_pen(self, off):
+        if not self.pen_client.wait_for_service(timeout_sec=0.2):
+            self.get_logger().warning('Servicio /turtle1/set_pen no disponible')
+            return
+
+        self.pen_off = bool(off)
+        req = SetPen.Request()
+        req.r = 255
+        req.g = 255
+        req.b = 255
+        req.width = 3
+        req.off = 1 if self.pen_off else 0
+        self.pen_client.call_async(req)
+
+    def toggle_pen(self):
+        self.set_pen(not self.pen_off)
+        estado = 'desactivado' if self.pen_off else 'activado'
+        self.get_logger().info(f'Lápiz {estado}')
+
+    def turtle2_pose_callback(self, msg):
+        self.turtle2_pose = msg
+
+    def follower_step(self):
+        """Control proporcional para que turtle2 siga progresivamente a turtle1."""
+        if not self.follower_enabled or self.pose is None or self.turtle2_pose is None:
+            return
+
+        dx = self.pose.x - self.turtle2_pose.x
+        dy = self.pose.y - self.turtle2_pose.y
+        distance = math.hypot(dx, dy)
+
+        msg = Twist()
+        if distance > self.stop_distance:
+            target_angle = math.atan2(dy, dx)
+            angle_error = math.atan2(
+                math.sin(target_angle - self.turtle2_pose.theta),
+                math.cos(target_angle - self.turtle2_pose.theta)
+            )
+            # Reduce la velocidad lineal si aún no está alineada hacia turtle1
+            alignment = max(0.0, math.cos(angle_error))
+            msg.linear.x = min(2.0, 1.5 * (distance - self.stop_distance)) * alignment
+            msg.angular.z = max(-4.0, min(4.0, 4.0 * angle_error))
+        else:
+            msg.linear.x = 0.0
+            msg.angular.z = 0.0
+
+        self.turtle2_pub.publish(msg)
+
+    def spawn_turtle(self, name='turtle2', x=1.0, y=1.0, theta=0.0, wait=True):
+        if wait:
+            if not self.spawn_client.wait_for_service(timeout_sec=1.0):
+                self.get_logger().warning('Servicio /spawn no disponible')
+                return
+        elif not self.spawn_client.service_is_ready():
+            self.get_logger().warning('Servicio /spawn no disponible')
+            return
+
+        req = Spawn.Request()
+        req.x = float(x)
+        req.y = float(y)
+        req.theta = float(theta)
+        req.name = name
+
+        future = self.spawn_client.call_async(req)
+        future.add_done_callback(lambda f: self._on_spawn_done(f, name))
+
+    def _on_spawn_done(self, future, name):
+        try:
+            res = future.result()
+            self.get_logger().info(f'Tortuga lista: {res.name}')
+        except Exception as e:
+            self.get_logger().warning(
+                f'No se pudo crear {name} (puede que ya exista): {e}'
+            )
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = TurtleController()
+
+    print(
+            'Flechas: mover | S: cuadrado | T: triángulo | Q: stop | Z: reset | '
+            'P: lápiz | O: auto | Letras: J M R C D A B | Ctrl+C: salir'
+        )
+
+    try:
+        while rclpy.ok():
+            rclpy.spin_once(node, timeout_sec=0.01)
+            key = get_key(timeout=0.02)
+
+            if key == '\x03':
+                break
+            elif key is not None:
+                node.move_turtle(key)
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
+    
