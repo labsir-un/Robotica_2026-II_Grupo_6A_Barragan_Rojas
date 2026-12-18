@@ -293,9 +293,7 @@ La evidencia completa de la ejecución en **Ubuntu 26.04 LTS** con **ROS 2 Lyric
 
 ## 11. Video explicativo
 
-<!-- COMPLETAR: reemplazar ID_DEL_VIDEO por el ID real del video en YouTube. -->
-
-[![Ver video explicativo en YouTube](https://img.youtube.com/vi/ID_DEL_VIDEO/hqdefault.jpg)](https://youtu.be/ID_DEL_VIDEO)
+[![Ver video explicativo en YouTube] (https://www.youtube.com/watch?v=SzXdlxT0Hac)
 
 ---
 
